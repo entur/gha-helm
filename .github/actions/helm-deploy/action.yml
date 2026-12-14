@@ -128,7 +128,9 @@ runs:
           fi
         fi
         # Record the current revision so a cancelled run can identify and undo only its own revision
-        PREVIOUS_REVISION=$(helm status "${GHA_HELM_DEPLOY_RELEASE_NAME}" --namespace "${GHA_HELM_DEPLOY_NAMESPACE}" -o json 2>/dev/null | jq -r '.version // 0')
+        # '|| true': helm status exits non-zero when the release does not exist yet (first install),
+        # which would otherwise abort the step under bash -eo pipefail. Empty result falls back to 0.
+        PREVIOUS_REVISION=$(helm status "${GHA_HELM_DEPLOY_RELEASE_NAME}" --namespace "${GHA_HELM_DEPLOY_NAMESPACE}" -o json 2>/dev/null | jq -r '.version // 0' || true)
         echo "PREVIOUS_REVISION=${PREVIOUS_REVISION:-0}" >> "$GITHUB_OUTPUT"
         # Deploy the Helm chart
         if helm upgrade "${GHA_HELM_DEPLOY_RELEASE_NAME}" "./${GHA_HELM_DEPLOY_CHART}" \
