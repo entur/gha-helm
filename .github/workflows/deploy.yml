@@ -433,6 +433,15 @@ jobs:
         with:
           api_key:         ${{ vars.POSTHOG_API_TOKEN_PLATTFORM }}
           workflow_inputs: ${{ toJSON(inputs) }}
+          # Usage of rollback_on_cancel itself is already covered by workflow_inputs.
+          # These add the outcome; a value is null when the step did not set it.
+          extra_properties: >-
+            {
+              "job_status": ${{ toJSON(job.status) }},
+              "helm_deploy_status": ${{ toJSON(steps.helm-deploy.outputs.HELM_DEPLOY_STATUS) }},
+              "rollback_on_cancel_outcome": ${{ toJSON(steps.helm-rollback-on-cancel.outcome) }},
+              "rollback_on_cancel_status": ${{ toJSON(steps.helm-rollback-on-cancel.outputs.HELM_DEPLOY_STATUS) }}
+            }
   notify-deployment:
     # Notify external systems (GitDailies, Grafana Cloud) of a successful deploy.
     # Driven by org-level config; skipped where the webhook vars are not set.

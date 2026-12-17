@@ -157,6 +157,33 @@ jobs:
       - uses: entur/gha-meta/.github/actions/k8s-auth@v1
         with:
           environment: dev
+      # rollback_on_cancel is skipped when the deploy status is 0, so verify that 0 means the rollout is finished
+      - id: helm-deploy
+        name: Deploy a new revision
+        uses: $/.github/actions/helm-deploy
+        with:
+          timeout_minutes: 10
+          image: na
+          release_name: amazing-app
+          chart: fixture/helm/amazing-app
+          values: values-kub-ent-dev.yaml
+          namespace: gha-ci
+      - name: Check that status 0 means the deployment is finished
+        env:
+          DEPLOY_STATUS: ${{ steps.helm-deploy.outputs.HELM_DEPLOY_STATUS }}
+          PREVIOUS_REVISION: ${{ steps.helm-deploy.outputs.PREVIOUS_REVISION }}
+        run: |
+          if [ "$DEPLOY_STATUS" != "0" ]; then
+            echo "::error::Expected HELM_DEPLOY_STATUS 0, got '$DEPLOY_STATUS'"
+            exit 1
+          fi
+          RELEASE=$(helm status amazing-app -n gha-ci -o json | jq -r '"\(.info.status) \(.version)"')
+          if [ "$RELEASE" != "deployed $((PREVIOUS_REVISION + 1))" ]; then
+            echo "::error::Expected 'deployed $((PREVIOUS_REVISION + 1))', got '$RELEASE'"
+            exit 1
+          fi
+          # Short timeout: the rollout should already be complete, not complete while we wait
+          kubectl rollout status deployment/amazing-app -n gha-ci --timeout=5s
       - id: pending
         name: Put release in pending-upgrade state
         run: |
